@@ -10,7 +10,7 @@ import {
 } from "../services/api";
 
 function Drives({ role }) {
-    const { logout } = useAuth();
+    const { auth, logout } = useAuth();
     const [drives, setDrives] = useState([]);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
@@ -18,6 +18,14 @@ function Drives({ role }) {
     const [loading, setLoading] = useState(false);
     const [applying, setApplying] = useState(null);
     const [resumeFile, setResumeFile] = useState(null);
+    const [showCompanyForm, setShowCompanyForm] = useState(false);
+    const [newCompany, setNewCompany] = useState({
+        name: "",
+        description: "",
+        industry: "",
+        location: ""
+    });
+
     const initialDriveForm = {
         company: "",
         role: "",
@@ -38,7 +46,7 @@ function Drives({ role }) {
             setLoading(true);
             try {
                 const data = await getDrives();
-                setDrives(data);
+                setDrives(Array.isArray(data) ? data : []);
                 if (data.length === 0) {
                     setMessage("No placement Drives found");
                 }
@@ -56,7 +64,7 @@ function Drives({ role }) {
         async function fetchCompaniesData() {
             try {
                 const data = await getCompanies();
-                setCompanies(data);
+                setCompanies(Array.isArray(data) ? data : []);
             } catch (err) {
                 setError(err.message);
                 console.error(err);
@@ -65,6 +73,35 @@ function Drives({ role }) {
         fetchCompaniesData();
     }, []);
 
+    async function handleCreateCompany(event) {
+        event.preventDefault();
+        setLoading(true);
+        try {
+            const response = await fetch('http://localhost:5000/company', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${localStorage.getItem('token')}`
+                },
+                body: JSON.stringify(newCompany)
+            });
+            const data = await response.json();
+            if (response.ok) {
+                setCompanies([...companies, data]);
+                setNewCompany({ name: "", description: "", industry: "", location: "" });
+                setShowCompanyForm(false);
+                setMessage("Company created successfully!");
+                setLoading(false);
+            } else {
+                setError(data.message || "Failed to create company");
+                setLoading(false);
+            }
+        } catch (err) {
+            setError(err.message);
+            setLoading(false);
+        }
+    }
+
     async function handleApply(driveId) {
         setMessage("");
         setError("");
@@ -72,7 +109,7 @@ function Drives({ role }) {
         try {
             const drive = drives.find(d => d._id === driveId);
             let fileToUpload = null;
-            if (drive.requiresResume && resumeFile) {
+            if (drive?.requiresResume && resumeFile) {
                 fileToUpload = resumeFile;
             }
             const data = await applyToDrive(driveId, fileToUpload);
@@ -188,6 +225,7 @@ function Drives({ role }) {
             <h2 className="page-title">Placement Drives</h2>
             {message && <div className="message-success">{message}</div>}
             {error && <div className="message-error">{error}</div>}
+            
             {role === 'placement_officer' && (
                 <div className="drive-form-container">
                     <h3 style={{ color: '#6a4a4a', marginBottom: '15px' }}>
@@ -196,82 +234,156 @@ function Drives({ role }) {
                     <form onSubmit={handleSubmitForm}>
                         <div className="form-group">
                             <label htmlFor="company">Company:</label>
-                            <select
-                                name="company"
-                                id="company"
-                                value={driveForm.company}
-                                onChange={handleDriveFormChange}
-                                required
-                            >
-                                <option value="">Select Company</option>
-                                {companies.map((company) => (
-                                    <option key={company._id} value={company._id}>
-                                        {company.name}
-                                    </option>
-                                ))}
-                            </select>
+                            <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                                <select
+                                    name="company"
+                                    id="company"
+                                    value={driveForm.company}
+                                    onChange={handleDriveFormChange}
+                                    required
+                                    style={{ flex: 1 }}
+                                >
+                                    <option value="">Select Company</option>
+                                    {companies.map((company) => (
+                                        <option key={company._id} value={company._id}>
+                                            {company.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    onClick={() => setShowCompanyForm(!showCompanyForm)}
+                                    style={{ whiteSpace: 'nowrap' }}
+                                >
+                                    {showCompanyForm ? 'Cancel' : '+ Add Company'}
+                                </button>
+                            </div>
+                            {companies.length === 0 && !showCompanyForm && (
+                                <p style={{ color: '#d46a6a', fontSize: '0.9rem', marginTop: '5px' }}>
+                                    No companies available. Click "Add Company" to create one.
+                                </p>
+                            )}
                         </div>
+
+                        {showCompanyForm && (
+                            <div style={{ 
+                                background: '#f8f0f0', 
+                                padding: '20px', 
+                                borderRadius: '12px',
+                                marginBottom: '20px',
+                                border: '1px solid #f0e0e0'
+                            }}>
+                                <h4 style={{ color: '#6a4a4a', marginBottom: '15px' }}>Add New Company</h4>
+                                <div className="form-group">
+                                    <label>Company Name:</label>
+                                    <input
+                                        type="text"
+                                        value={newCompany.name}
+                                        onChange={(e) => setNewCompany({...newCompany, name: e.target.value})}
+                                        placeholder="e.g., Google"
+                                        required
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label>Industry:</label>
+                                    <input
+                                        type="text"
+                                        value={newCompany.industry}
+                                        onChange={(e) => setNewCompany({...newCompany, industry: e.target.value})}
+                                        placeholder="e.g., Technology"
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label>Location:</label>
+                                    <input
+                                        type="text"
+                                        value={newCompany.location}
+                                        onChange={(e) => setNewCompany({...newCompany, location: e.target.value})}
+                                        placeholder="e.g., Mumbai, India"
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label>Description:</label>
+                                    <textarea
+                                        value={newCompany.description}
+                                        onChange={(e) => setNewCompany({...newCompany, description: e.target.value})}
+                                        placeholder="Company description..."
+                                        rows="2"
+                                    />
+                                </div>
+                                <button
+                                    type="button"
+                                    className="btn btn-primary"
+                                    onClick={handleCreateCompany}
+                                    disabled={loading || !newCompany.name}
+                                >
+                                    {loading ? "Creating..." : "Create Company"}
+                                </button>
+                            </div>
+                        )}
+
                         <div className="form-group">
                             <label htmlFor="role">Role:</label>
-                            <input 
-                                name="role" 
-                                id="role" 
-                                type="text" 
-                                value={driveForm.role} 
+                            <input
+                                name="role"
+                                id="role"
+                                type="text"
+                                value={driveForm.role}
                                 onChange={handleDriveFormChange}
                                 required
                             />
                         </div>
                         <div className="form-group">
                             <label htmlFor="package">Package:</label>
-                            <input 
-                                name="package" 
-                                id="package" 
-                                type="text" 
-                                value={driveForm.package} 
+                            <input
+                                name="package"
+                                id="package"
+                                type="text"
+                                value={driveForm.package}
                                 onChange={handleDriveFormChange}
                                 required
                             />
                         </div>
                         <div className="form-group">
                             <label htmlFor="location">Location:</label>
-                            <input 
-                                name="location" 
-                                id="location" 
-                                type="text" 
-                                value={driveForm.location} 
+                            <input
+                                name="location"
+                                id="location"
+                                type="text"
+                                value={driveForm.location}
                                 onChange={handleDriveFormChange}
                                 required
                             />
                         </div>
                         <div className="form-group">
                             <label htmlFor="deadline">Deadline:</label>
-                            <input 
-                                name="deadline" 
-                                id="deadline" 
-                                type="date" 
-                                value={driveForm.deadline} 
+                            <input
+                                name="deadline"
+                                id="deadline"
+                                type="date"
+                                value={driveForm.deadline}
                                 onChange={handleDriveFormChange}
                                 required
                             />
                         </div>
                         <div className="form-group">
                             <label htmlFor="eligibility">Eligibility:</label>
-                            <input 
-                                name="eligibility" 
-                                id="eligibility" 
-                                type="text" 
-                                value={driveForm.eligibility} 
+                            <input
+                                name="eligibility"
+                                id="eligibility"
+                                type="text"
+                                value={driveForm.eligibility}
                                 onChange={handleDriveFormChange}
                                 required
                             />
                         </div>
                         <div className="form-group">
                             <label htmlFor="description">Description:</label>
-                            <textarea 
-                                name="description" 
-                                id="description" 
-                                value={driveForm.description} 
+                            <textarea
+                                name="description"
+                                id="description"
+                                value={driveForm.description}
                                 onChange={handleDriveFormChange}
                                 required
                             />
@@ -300,32 +412,48 @@ function Drives({ role }) {
                     </form>
                 </div>
             )}
+            
             {drives.length === 0 && !loading && !error && (
                 <p style={{ textAlign: 'center', color: '#8a7a7a', padding: '40px 0' }}>
                     No drives available at the moment.
                 </p>
             )}
+            
             {drives.map((drive) => {
-                const isDeadlinePassed = new Date() > new Date(drive.deadline);
+                const isDeadlinePassed = drive?.deadline ? new Date() > new Date(drive.deadline) : false;
+                const isOwner = drive?.createdBy && auth?.userId && drive.createdBy._id === auth.userId;
+                const companyName = drive?.company?.name || 'Unknown Company';
+                const driveRole = drive?.role || 'Unknown Role';
+                const drivePackage = drive?.package || 'N/A';
+                const driveLocation = drive?.location || 'N/A';
+                const driveEligibility = drive?.eligibility || 'N/A';
+                const driveDescription = drive?.description || 'No description available';
+                const requiresResume = drive?.requiresResume || false;
+                const createdByName = drive?.createdBy?.name || 'Unknown Officer';
+                const createdByEmail = drive?.createdBy?.email || '';
+
                 return (
-                    <div className="drive-card" key={drive._id}>
-                        <h3>{drive.role}</h3>
-                        <p><strong>Company:</strong> {drive.company?.name}</p>
-                        <p><strong>Package:</strong> {drive.package}</p>
-                        <p><strong>Location:</strong> {drive.location}</p>
-                        <p><strong>Deadline:</strong> {new Date(drive.deadline).toLocaleDateString()}</p>
+                    <div className="drive-card" key={drive._id || Math.random()}>
+                        <h3>{driveRole}</h3>
+                        <p><strong>Company:</strong> {companyName}</p>
+                        <p><strong>Package:</strong> {drivePackage}</p>
+                        <p><strong>Location:</strong> {driveLocation}</p>
+                        <p><strong>Deadline:</strong> {drive?.deadline ? new Date(drive.deadline).toLocaleDateString() : 'N/A'}</p>
                         {isDeadlinePassed && (
                             <p style={{ color: '#d46a6a', fontWeight: 'bold' }}>⚠️ Deadline Passed</p>
                         )}
-                        {drive.requiresResume && (
+                        {requiresResume && (
                             <p><strong>Resume Required:</strong> Yes</p>
                         )}
-                        <p><strong>Eligibility:</strong> {drive.eligibility}</p>
-                        <p><strong>Description:</strong> {drive.description}</p>
+                        {drive?.createdBy && (
+                            <p><strong>Created By:</strong> {createdByName} {createdByEmail && `(${createdByEmail})`}</p>
+                        )}
+                        <p><strong>Eligibility:</strong> {driveEligibility}</p>
+                        <p><strong>Description:</strong> {driveDescription}</p>
                         <div className="actions">
                             {role === "student" && (
                                 <>
-                                    {drive.requiresResume && (
+                                    {requiresResume && (
                                         <div className="form-group" style={{ marginBottom: '10px' }}>
                                             <label>Upload Resume (PDF/DOC/DOCX):</label>
                                             <input
@@ -348,32 +476,37 @@ function Drives({ role }) {
                                             )}
                                         </div>
                                     )}
-                                    <button 
-                                        className="btn btn-primary" 
+                                    <button
+                                        className="btn btn-primary"
                                         onClick={() => handleApply(drive._id)}
-                                        disabled={applying === drive._id || isDeadlinePassed || (drive.requiresResume && !resumeFile)}
+                                        disabled={applying === drive._id || isDeadlinePassed || (requiresResume && !resumeFile)}
                                     >
-                                        {applying === drive._id ? "Applying..." : 
-                                         isDeadlinePassed ? "Deadline Passed" : 
-                                         (drive.requiresResume && !resumeFile) ? "Upload Resume" : "Apply"}
+                                        {applying === drive._id ? "Applying..." :
+                                            isDeadlinePassed ? "Deadline Passed" :
+                                            (requiresResume && !resumeFile) ? "Upload Resume" : "Apply"}
                                     </button>
                                     {isDeadlinePassed && (
                                         <p style={{ color: '#d46a6a', fontSize: '0.9rem', marginTop: '5px' }}>
                                             Cannot apply - deadline has passed
                                         </p>
                                     )}
-                                    {drive.requiresResume && !resumeFile && !isDeadlinePassed && (
+                                    {requiresResume && !resumeFile && !isDeadlinePassed && (
                                         <p style={{ color: '#8a7a7a', fontSize: '0.9rem', marginTop: '5px' }}>
                                             Please upload your resume to apply
                                         </p>
                                     )}
                                 </>
                             )}
-                            {role === "placement_officer" && (
+                            {role === "placement_officer" && isOwner && (
                                 <>
                                     <button className="btn btn-danger" onClick={() => handleDelete(drive._id)}>Delete</button>
                                     <button className="btn btn-secondary" onClick={() => handleEditDrive(drive)}>Edit</button>
                                 </>
+                            )}
+                            {role === "placement_officer" && !isOwner && drive?.createdBy && (
+                                <p style={{ color: '#8a7a7a', fontSize: '0.9rem', fontStyle: 'italic' }}>
+                                    You cannot edit or delete this drive (created by {createdByName})
+                                </p>
                             )}
                         </div>
                     </div>
