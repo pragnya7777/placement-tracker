@@ -17,14 +17,19 @@ const driveSchema = new mongoose.Schema({
         type:String
     },
     deadline:{
-        type:Date
+        type:Date,
+        required:true
     },
     eligibility:{
         type:String
     },
     description:{
         type:String
+    },
+    requiresResume:{
+        type:Boolean,
+        default:false
     }
 });
 
-module.exports = mongoose.model("Drive",driveSchema);
+module.exports = mongoose.model("Drive", driveSchema);

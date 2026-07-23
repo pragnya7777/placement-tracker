@@ -28,8 +28,13 @@ const applicationSchema = new mongoose.Schema({
         default:Date.now
     },
     resume:{
-        type:String
+        type:String,
+        default:""
+    },
+    resumeFileName:{
+        type:String,
+        default:""
     }
 });
 
-module.exports = mongoose.model("Application",applicationSchema);
+module.exports = mongoose.model("Application", applicationSchema);

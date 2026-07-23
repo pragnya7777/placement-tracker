@@ -66,7 +66,8 @@ async function login(req, res) {
 
         res.status(200).json({
             message: "Login successful",
-            token
+            token,
+            role: user.role
         });
 
     } catch (err) {
